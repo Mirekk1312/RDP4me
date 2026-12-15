@@ -4,11 +4,14 @@ Jeden malý `RDP4me.exe` (~60 kB) pre Windows 10/11 bez inštalácie (využíva 
 Inšpirované AnyDesk / RustDesk: klient nadiktuje svoje **trvalé 7-miestne ID**, technik ho zadá, klient **musí pripojenie potvrdiť**
 a technik potom získa **plnú kontrolu** (obrazovka, myš, klávesnica vrátane Win/Alt+Tab, schránka).
 
-## Stiahnutie
+## Stiahnutie a vlastný server
 
-Hotové `RDP4me.exe` (pripojené na verejný relay server `rdp.angeltax.sk`) je v [Releases](https://github.com/Mirekk1312/RDP4me/releases)
-alebo na stránke https://rdp.angeltax.sk. Vydania sa zostavujú automaticky cez GitHub Actions
-([`.github/workflows/build.yml`](.github/workflows/build.yml)) a podpisujú sa podľa [zásad podpisovania](CODE_SIGNING_POLICY.md).
+Hotové `RDP4me.exe` v [Releases](https://github.com/Mirekk1312/RDP4me/releases) je napojené na relay server autora a slúži
+**iba jeho zákazníkom**. Ako klient ho môže spustiť ktokoľvek, reláciu však smú začať len technici povolení na tom serveri.
+
+**Na vlastné použitie si spustite vlastný relay server** (nižšie) a zostavte si exe s jeho adresou.
+Vydania sa zostavujú automaticky cez GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml))
+a podpisujú sa podľa [zásad podpisovania](CODE_SIGNING_POLICY.md).
 
 ## Ako to funguje
 
@@ -30,9 +33,25 @@ Na počítači s verejnou IP adresou (VPS, alebo PC v kancelárii s presmerovan�
 ```
 RDP4me.exe --server            (predvolený port 21950)
 RDP4me.exe --server 443        (iný port)
+RDP4me.exe --server 21950 C:\rdp4me\technici.txt   (vlastná cesta k zoznamu technikov)
 ```
 
 Vo firewalle povoľte prichádzajúce TCP spojenia na zvolený port. Na trvalý beh odporúčame Plánovač úloh (spúšťať pri štarte systému).
+
+### Kto smie ovládať iné PC (zoznam technikov)
+
+Bez súboru technikov je server otvorený: reláciu môže začať ktokoľvek, kto pozná ID klienta (klient ju aj tak musí potvrdiť).
+Ak chcete server obmedziť na svojich technikov, vytvorte vedľa exe súbor `technici.txt`
+(v Dockeri `deploy/config/technici.txt`, pripojený ako `/config/technici.txt`):
+
+```
+# ID kľúč poznámka
+1234567 0123456789abcdef0123456789abcdef Notebook technika
+```
+
+Kľúč technika sa nikde nezobrazuje. Keď sa nepovolený technik pokúsi pripojiť, server ho odmietne a do logu zapíše riadok
+`ODMIETNUTÝ technik <ID> kľúč <kľúč>`. Odtiaľ ho prepíšte do `technici.txt`. Zmeny platia hneď, bez reštartu.
+Klienti, ktorí sa len nechávajú ovládať, v zozname byť nemusia.
 
 ## 2. Zostavenie exe s adresou servera
 
@@ -59,6 +78,8 @@ s kódom overenia a tlačidlami *Povoliť / Odmietnuť* (po 60 s sa žiadosť au
 * Výzvy UAC a zamknutú obrazovku nie je vidieť (bežia na zabezpečenej ploche Windows). Ctrl+Alt+Del sa nedá poslať.
 * Prenos súborov zatiaľ nie je. Súbory a text sa dajú prenášať cez schránku (iba text).
 * Na jednom PC smie bežať iba jedna inštancia.
+* Kľúč technika ide na relay server nešifrovane (samotná relácia je šifrovaná end-to-end). Kto odpočúva sieť medzi technikom
+  a serverom, mohol by sa vydávať za technika. Klient by však reláciu stále musel potvrdiť.
 
 ## Štruktúra
 

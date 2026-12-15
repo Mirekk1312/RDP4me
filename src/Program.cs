@@ -13,13 +13,14 @@ namespace RDP4me
         [STAThread]
         static int Main(string[] args)
         {
-            // Režim relay servera: RDP4me.exe --server [port]
+            // Režim relay servera: RDP4me.exe --server [port] [súbor technikov]  (predvolene technici.txt vedľa exe)
             if (args.Length > 0 && (args[0] == "--server" || args[0] == "/server"))
             {
                 int port = Config.DefaultPort;
                 if (args.Length > 1 && !int.TryParse(args[1], out port)) port = Config.DefaultPort;
                 Native.AllocConsole();
-                return RelayServer.Run(port);
+                string tech = args.Length > 2 ? args[2] : System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "technici.txt");
+                return RelayServer.Run(port, tech);
             }
 
             Native.EnableDpiAwareness();

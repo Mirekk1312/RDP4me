@@ -5,6 +5,10 @@ services:
   relay:
     image: rdp4me-relay:latest
     container_name: rdp4me-relay
+    volumes:
+      # technici.txt: kto smie začať reláciu ("ID kľúč poznámka" na riadok). Bez súboru je server otvorený.
+      # Pripája sa celý priečinok, nie jeden súbor, aby sa úpravy súboru prejavili bez reštartu.
+      - ./config:/config:ro
     restart: unless-stopped
     ports:
       - "21950:21950"

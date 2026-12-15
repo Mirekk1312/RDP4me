@@ -458,8 +458,14 @@ namespace RDP4me
                 tcp = Wire.Connect(Config.ServerHost, Config.ServerPort);
                 tcp.ReceiveTimeout = 30000;
                 var s = tcp.GetStream();
-                Wire.WriteLine(s, "CONNECT " + Config.MachineId + " " + id);
+                Wire.WriteLine(s, "CONNECT " + Config.MachineId + " " + id + " " + Config.MachineKey);
                 string r = Wire.ReadLine(s);
+                if (r == "ERR unauthorized")
+                {
+                    Done("Tento počítač nemá oprávnenie ovládať iné PC cez server " + Config.ServerHost +
+                         ". Požiadajte správcu servera, aby pridal technika s ID " + Config.FormatId(Config.MachineId) + ".");
+                    return;
+                }
                 if (r == "ERR offline") { Done(fid + " nie je online (RDP4me na ňom nebeží)."); return; }
                 if (r == "ERR timeout") { Done(fid + " neodpovedá."); return; }
                 if (r != "OK") { Done("Server odmietol pripojenie (" + (r ?? "spojenie prerušené") + ")."); return; }

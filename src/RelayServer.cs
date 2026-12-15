@@ -14,7 +14,7 @@ namespace RDP4me
     ///
     /// Protokol (textové riadky, potom surové dáta):
     ///   klient:  HELLO &lt;id&gt; &lt;kľúč&gt;        -> OK | ERR collision     (trvalé spojenie, PING/PONG)
-    ///   technik: CONNECT &lt;mojeId&gt; &lt;cieľ&gt;  -> OK | ERR offline | ERR timeout
+    ///   technik: CONNECT &lt;mojeId&gt; &lt;cieľ&gt; &lt;kľúč&gt;  -> OK | ERR offline | ERR timeout | ERR unauthorized
     ///            server pošle klientovi:  REQ &lt;token&gt; &lt;idTechnika&gt;
     ///   klient:  ACCEPT &lt;token&gt;            -> OK   a server prepojí obe spojenia
     /// </summary>
@@ -39,7 +39,7 @@ namespace RDP4me
         static readonly object Sync = new object();
         static readonly object LogLock = new object();
 
-        public static int Run(int port)
+        public static int Run(int port, string technicians = null)
         {
             try { Console.Title = "RDP4me relay server"; } catch { }
             TcpListener listener;
@@ -65,6 +65,11 @@ namespace RDP4me
             }
 
             Log("RDP4me relay server beží na TCP porte " + port + ". Ukončenie: Ctrl+C");
+            _techFile = string.IsNullOrWhiteSpace(technicians) ? null : Path.GetFullPath(technicians);
+            if (_techFile != null && File.Exists(_techFile))
+                Log("Pripájať sa smú len technici zo súboru " + _techFile + " (počet technikov: " + LoadTechnicians().Count + ").");
+            else
+                Log("Súbor technikov " + (_techFile ?? "(nezadaný)") + " neexistuje – pripájať sa môže ktokoľvek.");
             while (true)
             {
                 TcpClient c;
@@ -156,6 +161,16 @@ namespace RDP4me
                 return;
             }
             string from = p[1], to = p[2];
+            string key = p.Length > 3 ? p[3] : "";
+
+            if (!IsTechnicianAllowed(from, key))
+            {
+                TrySend(s, "ERR unauthorized");
+                viewer.Close();
+                Log("ODMIETNUTÝ technik " + from + " kľúč " + (key.Length > 0 ? key : "(žiadny)") + " -> " + to +
+                    " (" + ep + ") – nie je v zozname technikov");
+                return;
+            }
 
             Ctrl target;
             lock (Sync) Online.TryGetValue(to, out target);
@@ -220,6 +235,42 @@ namespace RDP4me
             }
             if (pend == null) { try { host.Close(); } catch { } return; }
             pend.Ready.Set(); // spojenie odteraz vlastní vlákno technika
+        }
+
+        // ---------- Zoznam technikov ----------
+        // Súbor: na každom riadku "ID kľúč [poznámka]", riadky s # sú komentáre.
+        // Ak súbor neexistuje, server je otvorený (vhodné pre vlastný server).
+        // Ak existuje, reláciu smú začať len uvedené počítače. Súbor sa číta pri každom pokuse,
+        // takže zmeny platia bez reštartu.
+
+        static string _techFile;
+
+        static bool IsTechnicianAllowed(string id, string key)
+        {
+            if (_techFile == null || !File.Exists(_techFile)) return true;
+            try
+            {
+                return LoadTechnicians().TryGetValue(id, out var k) &&
+                       string.Equals(k, key, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex)
+            {
+                Log("Súbor technikov sa nedá prečítať: " + ex.Message);
+                return false; // radšej odmietnuť než pustiť každého
+            }
+        }
+
+        static Dictionary<string, string> LoadTechnicians()
+        {
+            var d = new Dictionary<string, string>();
+            foreach (var raw in File.ReadAllLines(_techFile))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line[0] == '#') continue;
+                var p = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                if (p.Length >= 2 && Wire.IsValidId(p[0])) d[p[0]] = p[1];
+            }
+            return d;
         }
 
         static void Pipe(TcpClient a, TcpClient b)

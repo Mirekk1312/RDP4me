@@ -19,7 +19,8 @@ All team members use multi-factor authentication on GitHub and SignPath.
 
 ## Privacy policy
 
-RDP4me connects to the RDP4me relay server configured at build time (official builds: `rdp.angeltax.sk`)
+RDP4me connects to the RDP4me relay server configured at build time (official releases: the maintainer's own server,
+which only lets the maintainer's technicians start sessions)
 to register the computer's 7-digit ID and to relay remote sessions.
 
 * A remote session starts only after the user of the controlled computer explicitly approves it in a dialog.

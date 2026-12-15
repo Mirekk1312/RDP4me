@@ -10,4 +10,6 @@ RUN dotnet publish relay/RDP4me.Relay.csproj -c Release -r linux-x64 --self-cont
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-noble-chiseled
 COPY --from=build /out/rdp4me-relay /app/rdp4me-relay
 EXPOSE 21950
-ENTRYPOINT ["/app/rdp4me-relay", "21950"]
+# Zoznam technikov: /config/technici.txt (ak chýba, server je otvorený pre všetkých)
+ENTRYPOINT ["/app/rdp4me-relay"]
+CMD ["21950", "/config/technici.txt"]

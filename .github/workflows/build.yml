@@ -2,7 +2,7 @@
 #  - každý push / PR: zostaví exe a uloží ho ako artefakt
 #  - tag v* (napr. v1.0.0): navyše podpíše cez SignPath a vytvorí GitHub Release
 # Nastavenia repozitára (Settings → Secrets and variables → Actions):
-#  - premenná RELAY_SERVER         adresa relay servera zabudovaná do exe (predvolene rdp.angeltax.sk:21950)
+#  - premenná RELAY_SERVER         adresa relay servera zabudovaná do exe (bez nej sa použije 127.0.0.1:21950)
 #  - tajomstvo SIGNPATH_API_TOKEN   API token z SignPath (bez neho sa krok podpisovania preskočí)
 #  - premenná SIGNPATH_ORGANIZATION_ID, voliteľne SIGNPATH_PROJECT_SLUG a SIGNPATH_SIGNING_POLICY_SLUG
 name: Build
@@ -22,7 +22,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      RELAY_SERVER: ${{ vars.RELAY_SERVER || 'rdp.angeltax.sk:21950' }}
+      RELAY_SERVER: ${{ vars.RELAY_SERVER }}
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +33,10 @@ jobs:
 
       - name: Zostavenie
         shell: pwsh
-        run: dotnet build src/RDP4me.csproj -c Release -o dist --nologo "-p:RelayServer=$env:RELAY_SERVER"
+        run: |
+          $extra = @()
+          if ($env:RELAY_SERVER) { $extra += "-p:RelayServer=$env:RELAY_SERVER" }
+          dotnet build src/RDP4me.csproj -c Release -o dist --nologo @extra
 
       - name: Nepodpísané exe ako artefakt
         id: upload-unsigned
