@@ -71,6 +71,9 @@ s kódom overenia a tlačidlami *Povoliť / Odmietnuť* (po 60 s sa žiadosť au
 **Technik:** spustí `RDP4me.exe`, zadá ID klienta, klikne na *Pripojiť* a overí si s klientom kód. Každé úspešné pripojenie sa zapíše do zoznamu **Posledné pripojenia** (uložený v `%APPDATA%\RDP4me\history.txt`). Pripojeniu možno dať názov (*Premenovať…* alebo F2), na opätovné pripojenie stačí dvojklik. Klávesom Del sa položka odstráni. V okne relácie sú tlačidlá
 *Celá obrazovka* a *Odpojiť*. Kým je okno relácie aktívne, všetky klávesy (aj Win a Alt+Tab) idú na vzdialené PC.
 
+**Nečinnosť:** ak technik 10 minút nepohne myšou ani nestlačí kláves, relácia sa automaticky ukončí. Poslednú minútu
+vidí na lište odpočítavanie a po odpojení hlásenie s dôvodom.
+
 ## Obmedzenia
 
 * Ak klient nespustí aplikáciu **ako správca** (odkaz v pätičke okna), technik nemôže ovládať okná spustené s právami správcu

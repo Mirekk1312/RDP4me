@@ -28,6 +28,11 @@ namespace RDP4me
         bool _fullscreen;
         FormWindowState _prevState;
         int _lastX = -1, _lastY = -1;
+        Label _info;
+        string _infoText;
+        volatile string _byeReason;
+        readonly System.Diagnostics.Stopwatch _sinceInput = System.Diagnostics.Stopwatch.StartNew();
+        readonly System.Windows.Forms.Timer _idleTimer = new System.Windows.Forms.Timer { Interval = 1000 };
 
         public ViewerForm(SecureChannel ch, string targetId, string description, int width, int height)
         {
@@ -65,17 +70,17 @@ namespace RDP4me
             disconnect.Click += (s, e) => Close();
             buttons.Controls.Add(_fsButton);
             buttons.Controls.Add(disconnect);
-            var info = new Label
+            _info = new Label
             {
                 Dock = DockStyle.Fill,
                 ForeColor = Color.Gainsboro,
                 TextAlign = ContentAlignment.MiddleLeft,
                 Padding = new Padding(10, 0, 0, 0),
-                Text = "Ovládate: " + description + "     ·     kód overenia " + ch.VerifyCode
+                Text = _infoText = "Ovládate: " + description + "     ·     kód overenia " + ch.VerifyCode
             };
-            bar.Controls.Add(info);
+            bar.Controls.Add(_info);
             bar.Controls.Add(buttons);
-            info.BringToFront();
+            _info.BringToFront();
 
             Controls.Add(_view);
             Controls.Add(bar);
@@ -111,6 +116,8 @@ namespace RDP4me
             base.OnShown(e);
             _hook = new KeyboardHook(() => Native.GetForegroundWindow() == _hwnd, OnLocalKey);
             _clip = new ClipboardSync(this, t => _ch.Send(Msg.Clipboard, Wire.Utf8(t)), true);
+            _idleTimer.Tick += (s, a) => UpdateIdleWarning();
+            _idleTimer.Start();
             new Thread(ReaderLoop) { IsBackground = true, Name = "RDP4me-view-recv" }.Start();
             _view.Focus();
         }
@@ -124,6 +131,7 @@ namespace RDP4me
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             _userClosing = true;
+            _idleTimer.Stop();
             _hook?.Dispose();
             _hook = null;
             _clip?.Dispose();
@@ -151,7 +159,7 @@ namespace RDP4me
                     byte[] d = _ch.Receive(out byte t);
                     if (t == Msg.Frame) ApplyFrame(d);
                     else if (t == Msg.Clipboard) _clip?.SetFromRemote(Wire.Utf8(d));
-                    else if (t == Msg.Bye) break;
+                    else if (t == Msg.Bye) { _byeReason = Wire.Utf8(d); break; }
                 }
             }
             catch { }
@@ -166,7 +174,8 @@ namespace RDP4me
                         {
                             if (IsDisposed || _userClosing) return;
                             ReleaseKeys();
-                            MessageBox.Show(this, "Spojenie s PC " + Config.FormatId(_targetId) + " bolo ukončené.",
+                            string why = string.IsNullOrWhiteSpace(_byeReason) ? "" : "\r\n\r\n" + _byeReason;
+                            MessageBox.Show(this, "Spojenie s PC " + Config.FormatId(_targetId) + " bolo ukončené." + why,
                                 "RDP4me", MessageBoxButtons.OK, MessageBoxIcon.Information);
                             Close();
                         }));
@@ -228,7 +237,27 @@ namespace RDP4me
             SendKey(vk, scan, ext, up);
         }
 
-        void SendKey(int vk, int scan, bool ext, bool up) =>
+        // V poslednej minúte pred odpojením pre nečinnosť ukazuje na lište odpočítavanie.
+        void UpdateIdleWarning()
+        {
+            var left = HostSession.IdleTimeout - _sinceInput.Elapsed;
+            if (left > TimeSpan.FromMinutes(1))
+            {
+                if (_info.Text != _infoText) { _info.Text = _infoText; _info.ForeColor = Color.Gainsboro; }
+                return;
+            }
+            if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+            _info.Text = _infoText + "     ·     odpojenie pre nečinnosť o " + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00") + " – pohnite myšou";
+            _info.ForeColor = Color.Orange;
+        }
+
+        void SendKey(int vk, int scan, bool ext, bool up)
+        {
+            _sinceInput.Restart();
+            SendKeyRaw(vk, scan, ext, up);
+        }
+
+        void SendKeyRaw(int vk, int scan, bool ext, bool up) =>
             _ch.Send(Msg.Key, Wire.Pack(w =>
             {
                 w.Write(vk);
@@ -249,6 +278,7 @@ namespace RDP4me
             if (x == _lastX && y == _lastY) return;
             _lastX = x;
             _lastY = y;
+            _sinceInput.Restart();
             _ch.Send(Msg.MouseMove, Wire.Pack(w => { w.Write(x); w.Write(y); }));
         }
 
@@ -266,6 +296,7 @@ namespace RDP4me
             }
             _lastX = x;
             _lastY = y;
+            _sinceInput.Restart();
             _ch.Send(Msg.MouseButton, Wire.Pack(w =>
             {
                 w.Write(code);
@@ -275,7 +306,13 @@ namespace RDP4me
             }));
         }
 
-        void SendWheel(int delta) =>
+        void SendWheel(int delta)
+        {
+            _sinceInput.Restart();
+            SendWheelRaw(delta);
+        }
+
+        void SendWheelRaw(int delta) =>
             _ch.Send(Msg.MouseWheel, Wire.Pack(w => { w.Write(delta); w.Write((byte)0); }));
 
         void ToggleFullscreen()

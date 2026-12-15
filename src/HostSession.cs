@@ -20,6 +20,11 @@ namespace RDP4me
         volatile bool _running = true;
         volatile bool _accepted;
 
+        /// <summary>Po tomto čase bez myši a klávesnice od technika sa relácia sama ukončí.</summary>
+        public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
+        static readonly Stopwatch Clock = Stopwatch.StartNew();
+        long _lastInputMs;
+
         public readonly string ViewerId;
         public string VerifyCode => _ch.VerifyCode;
         public bool IsRunning => _running;
@@ -84,6 +89,7 @@ namespace RDP4me
 
             var vs = SystemInformation.VirtualScreen;
             _accepted = true;
+            Interlocked.Exchange(ref _lastInputMs, Clock.ElapsedMilliseconds);
             _ch.Send(Msg.Accepted, Wire.Pack(w => { w.Write(vs.Width); w.Write(vs.Height); }));
             _ui.OnSessionStarted(this);
             CaptureLoop();
@@ -130,15 +136,19 @@ namespace RDP4me
                         try { _credits.Release(); } catch (SemaphoreFullException) { }
                         break;
                     case Msg.MouseMove:
+                        Touch();
                         if (d.Length >= 8) Injector.MoveTo(I(d, 0), I(d, 4));
                         break;
                     case Msg.MouseButton:
+                        Touch();
                         if (d.Length >= 10) Injector.Button(d[0], d[1] != 0, I(d, 2), I(d, 6));
                         break;
                     case Msg.MouseWheel:
+                        Touch();
                         if (d.Length >= 5) Injector.Wheel(I(d, 0), d[4] != 0);
                         break;
                     case Msg.Key:
+                        Touch();
                         if (d.Length >= 10) Injector.Key(I(d, 0), I(d, 4), d[8] != 0, d[9] != 0);
                         break;
                     case Msg.Clipboard:
@@ -149,6 +159,21 @@ namespace RDP4me
             catch { }
         }
 
+        void Touch() => Interlocked.Exchange(ref _lastInputMs, Clock.ElapsedMilliseconds);
+
+        // Ukončí reláciu, ak technik dlho nič nerobil. Technik dostane dôvod v správe Bye.
+        bool IdleExpired()
+        {
+            if (Clock.ElapsedMilliseconds - Interlocked.Read(ref _lastInputMs) < (long)IdleTimeout.TotalMilliseconds) return false;
+            if (_running)
+            {
+                _running = false;
+                _ch.Send(Msg.Bye, Wire.Utf8("Spojenie bolo ukončené po " + (int)IdleTimeout.TotalMinutes + " minútach nečinnosti."));
+                _ch.Shutdown();
+            }
+            return true;
+        }
+
         void CaptureLoop()
         {
             var sw = Stopwatch.StartNew();
@@ -156,11 +181,13 @@ namespace RDP4me
             {
                 while (_running)
                 {
+                    if (IdleExpired()) break;
                     if (!_credits.Wait(300)) continue;
 
                     byte[] frame = null;
                     while (_running)
                     {
+                        if (IdleExpired()) break;
                         long t0 = sw.ElapsedMilliseconds;
                         try { frame = cap.Capture(); }
                         catch { cap.ForceFull(); Thread.Sleep(500); continue; } // napr. zamknutá obrazovka / UAC
