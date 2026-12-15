@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Konfigurácia artefaktu pre SignPath (vložiť v portáli SignPath do projektu RDP4me).
+     GitHub artefakt je ZIP, v ňom sa podpíše RDP4me.exe. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="RDP4me.exe">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

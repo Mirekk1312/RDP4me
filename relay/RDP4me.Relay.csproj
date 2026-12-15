@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Linuxová zostava relay servera (Docker). Zdieľa kód s Windows exe. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>rdp4me-relay</AssemblyName>
+    <RootNamespace>RDP4me</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>SYSLIB0014;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="RelayMain.cs" />
+    <Compile Include="../src/RelayServer.cs" />
+    <Compile Include="../src/Wire.cs" />
+  </ItemGroup>
+</Project>

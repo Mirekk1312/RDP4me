@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>RDP4me</AssemblyName>
+    <RootNamespace>RDP4me</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>RDP4me.ico</ApplicationIcon>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <Version>1.0.0</Version>
+    <Product>RDP4me</Product>
+    <Description>RDP4me - vzdialená správa PC</Description>
+    <Copyright>RDP4me</Copyright>
+  </PropertyGroup>
+
+  <!-- Adresa relay servera zabudovaná do exe. Pri builde: dotnet build -p:RelayServer=moj.server.sk:21950 -->
+  <PropertyGroup>
+    <RelayServer Condition="'$(RelayServer)' == ''">127.0.0.1:21950</RelayServer>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="RelayServer" Value="$(RelayServer)" />
+  </ItemGroup>
+
+</Project>

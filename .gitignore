@@ -1,0 +1,17 @@
+bin/
+obj/
+dist/
+.env
+.env.*
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+prevadzka/

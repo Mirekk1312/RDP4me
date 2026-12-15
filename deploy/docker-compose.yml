@@ -1,0 +1,41 @@
+# RDP4me – samostatný compose projekt, nezávislý od ostatných projektov na serveri.
+name: rdp4me
+
+services:
+  relay:
+    image: rdp4me-relay:latest
+    container_name: rdp4me-relay
+    restart: unless-stopped
+    ports:
+      - "21950:21950"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 4096
+    logging: &log
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Stránka na stiahnutie exe (./download). Verejne cez reverzný proxy na externej sieti "edge".
+  web:
+    image: caddy:2-alpine
+    container_name: rdp4me-web
+    restart: unless-stopped
+    command: ["caddy", "file-server", "--root", "/srv", "--listen", ":8080"]
+    volumes:
+      - ./download:/srv:ro
+    tmpfs: [/config, /data]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cap_add: [NET_BIND_SERVICE]   # obraz caddy to vyžaduje pri spustení
+    mem_limit: 64m
+    networks: [edge]
+    logging: *log
+
+networks:
+  edge:
+    external: true
