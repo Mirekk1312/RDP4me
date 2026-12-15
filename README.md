@@ -1,104 +1,114 @@
-# RDP4me – vzdialená správa PC
+# RDP4me – remote PC support
 
-Jeden malý `RDP4me.exe` (~60 kB) pre Windows 10/11 bez inštalácie (využíva .NET Framework 4.8, ktorý je súčasťou Windows).
-Inšpirované AnyDesk / RustDesk: klient nadiktuje svoje **trvalé 7-miestne ID**, technik ho zadá, klient **musí pripojenie potvrdiť**
-a technik potom získa **plnú kontrolu** (obrazovka, myš, klávesnica vrátane Win/Alt+Tab, schránka).
+**English** | [Slovensky](README.sk.md)
 
-## Stiahnutie a vlastný server
+A single small `RDP4me.exe` (~60 kB) for Windows 10/11, no installation needed (it uses .NET Framework 4.8, which ships with Windows).
+Inspired by AnyDesk / RustDesk: the client reads out their **permanent 7-digit ID**, the technician enters it, the client
+**must approve the connection**, and the technician then gets **full control** (screen, mouse, keyboard including Win/Alt+Tab, clipboard).
 
-Hotové `RDP4me.exe` v [Releases](https://github.com/Mirekk1312/RDP4me/releases) je napojené na relay server autora a slúži
-**iba jeho zákazníkom**. Ako klient ho môže spustiť ktokoľvek, reláciu však smú začať len technici povolení na tom serveri.
+The user interface is in Slovak.
 
-**Na vlastné použitie si spustite vlastný relay server** (nižšie) a zostavte si exe s jeho adresou.
-Vydania sa zostavujú automaticky cez GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml))
-a podpisujú sa podľa [zásad podpisovania](CODE_SIGNING_POLICY.md).
+## Download and running your own server
 
-## Ako to funguje
+The prebuilt `RDP4me.exe` in [Releases](https://github.com/Mirekk1312/RDP4me/releases) is configured for the author's relay server
+and is meant **only for the author's customers**. Anyone can run it as a client, but only technicians allowed on that server
+can start a session.
+
+**For your own use, run your own relay server** (see below) and build the exe with its address.
+Releases are built automatically by GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml))
+and signed according to the [code signing policy](CODE_SIGNING_POLICY.md).
+
+## How it works
 
 ```
- Klient (RDP4me.exe) ──┐                   ┌── Technik (RDP4me.exe)
-                        └──► relay server ◄─┘
-                         (RDP4me.exe --server)
+ Client (RDP4me.exe) ──┐                   ┌── Technician (RDP4me.exe)
+                       └──► relay server ◄─┘
+                        (RDP4me.exe --server)
 ```
 
-* Oba počítače sa pripájajú **von** na relay server, takže netreba otvárať porty u klienta ani technika.
-* Spojenie technik ↔ klient je **šifrované end-to-end** (ECDH P-256 + AES-256 + HMAC-SHA256). Server prenášaný obsah nevidí.
-* Obe strany vidia rovnaký **6-miestny kód overenia**. Ak sa zhoduje, nikto spojenie neodpočúva.
-* **ID** sa odvodzuje z `MachineGuid` Windowsu, preto sa nemení ani po reštarte či aktualizácii aplikácie (zmení sa iba po preinštalovaní Windows).
+* Both computers connect **outbound** to the relay server, so no ports have to be opened on the client's or the technician's side.
+* The technician ↔ client connection is **end-to-end encrypted** (ECDH P-256 + AES-256 + HMAC-SHA256). The server cannot see the content.
+* Both sides see the same **6-digit verification code**. If the codes match, nobody is intercepting the connection.
+* The **ID** is derived from the Windows `MachineGuid`, so it does not change after a restart or an application update
+  (it only changes when Windows is reinstalled).
 
 ## 1. Relay server
 
-Na počítači s verejnou IP adresou (VPS, alebo PC v kancelárii s presmerovaným portom na routeri):
+On a computer with a public IP address (a VPS, or an office PC with a port forwarded on the router):
 
 ```
-RDP4me.exe --server            (predvolený port 21950)
-RDP4me.exe --server 443        (iný port)
-RDP4me.exe --server 21950 C:\rdp4me\technici.txt   (vlastná cesta k zoznamu technikov)
+RDP4me.exe --server            (default port 21950)
+RDP4me.exe --server 443        (a different port)
+RDP4me.exe --server 21950 C:\rdp4me\technici.txt   (custom path to the technician list)
 ```
 
-Vo firewalle povoľte prichádzajúce TCP spojenia na zvolený port. Na trvalý beh odporúčame Plánovač úloh (spúšťať pri štarte systému).
+Allow incoming TCP connections on the chosen port in the firewall. To keep it running, we recommend Task Scheduler
+(run at system startup). A Linux build for Docker is in `relay/` and `deploy/`.
 
-### Kto smie ovládať iné PC (zoznam technikov)
+### Who may control other PCs (technician list)
 
-Bez súboru technikov je server otvorený: reláciu môže začať ktokoľvek, kto pozná ID klienta (klient ju aj tak musí potvrdiť).
-Ak chcete server obmedziť na svojich technikov, vytvorte vedľa exe súbor `technici.txt`
-(v Dockeri `deploy/config/technici.txt`, pripojený ako `/config/technici.txt`):
-
-```
-# ID kľúč poznámka
-1234567 0123456789abcdef0123456789abcdef Notebook technika
-```
-
-Kľúč technika sa nikde nezobrazuje. Keď sa nepovolený technik pokúsi pripojiť, server ho odmietne a do logu zapíše riadok
-`ODMIETNUTÝ technik <ID> kľúč <kľúč>`. Odtiaľ ho prepíšte do `technici.txt`. Zmeny platia hneď, bez reštartu.
-Klienti, ktorí sa len nechávajú ovládať, v zozname byť nemusia.
-
-## 2. Zostavenie exe s adresou servera
+Without a technician file the server is open: anyone who knows a client's ID can start a session (the client still has to approve it).
+To restrict the server to your own technicians, create a file `technici.txt` next to the exe
+(in Docker `deploy/config/technici.txt`, mounted as `/config/technici.txt`):
 
 ```
-.\build.ps1 -Server mojserver.sk:21950
+# ID key note
+1234567 0123456789abcdef0123456789abcdef Technician's laptop
 ```
 
-Výsledok: `dist\RDP4me.exe`. Ten pošlite klientom, adresa servera je v ňom zabudovaná.
-Adresu servera možno prepísať aj bez nového zostavenia: vedľa exe vytvorte `RDP4me.ini` s riadkom `server=adresa:port`.
+The technician's key is never shown anywhere. When a technician who is not allowed tries to connect, the server rejects them
+and writes the line `ODMIETNUTÝ technik <ID> kľúč <key>` ("rejected technician") to the log. Copy it from there into `technici.txt`.
+Changes take effect immediately, without a restart. Clients who are only being controlled do not need to be on the list.
 
-## 3. Použitie
+## 2. Building the exe with the server address
 
-**Klient:** spustí `RDP4me.exe` a nadiktuje číslo zo sekcie *Toto pracovisko*. Keď sa technik pripája, zobrazí sa mu žiadosť
-s kódom overenia a tlačidlami *Povoliť / Odmietnuť* (po 60 s sa žiadosť automaticky odmietne). Počas relácie je navrchu obrazovky
-červená lišta s tlačidlom **Ukončiť**.
+```
+.\build.ps1 -Server myserver.example:21950
+```
 
-**Technik:** spustí `RDP4me.exe`, zadá ID klienta, klikne na *Pripojiť* a overí si s klientom kód. Každé úspešné pripojenie sa zapíše do zoznamu **Posledné pripojenia** (uložený v `%APPDATA%\RDP4me\history.txt`). Pripojeniu možno dať názov (*Premenovať…* alebo F2), na opätovné pripojenie stačí dvojklik. Klávesom Del sa položka odstráni. V okne relácie sú tlačidlá
-*Celá obrazovka* a *Odpojiť*. Kým je okno relácie aktívne, všetky klávesy (aj Win a Alt+Tab) idú na vzdialené PC.
+Output: `dist\RDP4me.exe`. Send it to your clients; the server address is built into it.
+The server address can also be overridden without rebuilding: create `RDP4me.ini` next to the exe containing the line `server=address:port`.
 
-**Nečinnosť:** ak technik 10 minút nepohne myšou ani nestlačí kláves, relácia sa automaticky ukončí. Poslednú minútu
-vidí na lište odpočítavanie a po odpojení hlásenie s dôvodom.
+## 3. Usage
 
-## Obmedzenia
+**Client:** runs `RDP4me.exe` and reads out the number shown in the *Toto pracovisko* ("This workstation") section. When a technician
+connects, a request appears with the verification code and *Povoliť / Odmietnuť* (Allow / Deny) buttons; after 60 s the request
+is denied automatically. During a session a red bar with an **Ukončiť** (End) button is shown at the top of the screen.
 
-* Ak klient nespustí aplikáciu **ako správca** (odkaz v pätičke okna), technik nemôže ovládať okná spustené s právami správcu
-  (inštalátory, Správca úloh a pod.).
-* Výzvy UAC a zamknutú obrazovku nie je vidieť (bežia na zabezpečenej ploche Windows). Ctrl+Alt+Del sa nedá poslať.
-* Prenos súborov zatiaľ nie je. Súbory a text sa dajú prenášať cez schránku (iba text).
-* Na jednom PC smie bežať iba jedna inštancia.
-* Kľúč technika ide na relay server nešifrovane (samotná relácia je šifrovaná end-to-end). Kto odpočúva sieť medzi technikom
-  a serverom, mohol by sa vydávať za technika. Klient by však reláciu stále musel potvrdiť.
+**Technician:** runs `RDP4me.exe`, enters the client's ID, clicks *Pripojiť* (Connect) and checks the verification code with the client.
+Every successful connection is added to the **Posledné pripojenia** (Recent connections) list, stored in `%APPDATA%\RDP4me\history.txt`.
+A connection can be given a name (*Premenovať…* (Rename) or F2); double-click to reconnect, Del removes the entry.
+The session window has *Celá obrazovka* (Full screen) and *Odpojiť* (Disconnect) buttons. While the session window is active,
+all keys (including Win and Alt+Tab) go to the remote PC.
 
-## Štruktúra
+**Inactivity:** if the technician does not move the mouse or press a key for 10 minutes, the session ends automatically.
+During the last minute a countdown is shown on the bar, and after disconnecting a message explains why.
 
-| súbor | účel |
+## Limitations
+
+* If the client does not run the application **as administrator** (link in the window footer), the technician cannot control
+  windows running with administrator rights (installers, Task Manager, etc.).
+* UAC prompts and the lock screen are not visible (they run on the Windows secure desktop). Ctrl+Alt+Del cannot be sent.
+* There is no file transfer yet. Only text can be transferred, via the clipboard.
+* Only one instance may run on a PC.
+* The technician's key is sent to the relay server unencrypted (the session itself is end-to-end encrypted). Someone eavesdropping
+  on the network between the technician and the server could impersonate the technician. The client would still have to approve the session.
+
+## Structure
+
+| file | purpose |
 |---|---|
-| `src/RelayServer.cs` | sprostredkovateľský server (`--server`) |
-| `src/SecureChannel.cs` | šifrovaný kanál, kód overenia |
-| `src/HostSession.cs`, `ScreenCapturer.cs`, `Injector.cs` | strana klienta: súhlas, snímanie obrazovky (iba zmenené dlaždice ako JPEG), vkladanie vstupu |
-| `src/ViewerForm.cs` | okno technika |
-| `src/MainForm.cs`, `ConsentForm.cs` | hlavné okno, dialóg súhlasu, lišta relácie |
-| `src/Config.cs` | ID počítača, adresa servera |
-| `src/History.cs` | história pripojení technika |
-| `relay/` | linuxová zostava relay servera pre Docker |
-| `deploy/` | `docker-compose.yml` pre relay a stránku na stiahnutie, obsah stránky |
-| `.github/workflows/build.yml`, `.signpath/` | automatické zostavenie a podpisovanie |
+| `src/RelayServer.cs` | relay server (`--server`) |
+| `src/SecureChannel.cs` | encrypted channel, verification code |
+| `src/HostSession.cs`, `ScreenCapturer.cs`, `Injector.cs` | client side: consent, screen capture (only changed tiles, as JPEG), input injection |
+| `src/ViewerForm.cs` | technician window |
+| `src/MainForm.cs`, `ConsentForm.cs` | main window, consent dialog, session bar |
+| `src/Config.cs` | computer ID, server address |
+| `src/History.cs` | technician's connection history |
+| `relay/` | Linux build of the relay server for Docker |
+| `deploy/` | `docker-compose.yml` for the relay and the download page, page content |
+| `.github/workflows/build.yml`, `.signpath/` | automated build and signing |
 
-## Licencia
+## License
 
-[MIT](LICENSE). Podpisovanie kódu zdarma zabezpečuje [SignPath.io](https://about.signpath.io/), certifikát vydáva [SignPath Foundation](https://signpath.org/).
+[MIT](LICENSE). Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
