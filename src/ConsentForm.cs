@@ -132,15 +132,22 @@ namespace RDP4me
         }
     }
 
-    /// <summary>Výrazná lišta navrchu obrazovky spravovaného PC počas relácie, s tlačidlom na ukončenie.</summary>
+    /// <summary>
+    /// Tenká lišta prilepená k hornému okraju obrazovky spravovaného PC počas relácie.
+    /// Dá sa schovať na malú záložku (úplne zmiznúť nesmie – používateľ musí vždy vidieť, že je PC ovládané).
+    /// </summary>
     sealed class SessionIndicator : Form
     {
+        readonly FlowLayoutPanel _bar;
+        readonly Panel _tab;
+        readonly ToolTip _tip = new ToolTip();
+
         public SessionIndicator(string viewerId, Action stop)
         {
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Font = new Font("Segoe UI Semibold", 10F);
+            Font = new Font("Segoe UI", 8.25F);
             FormBorderStyle = FormBorderStyle.None;
             TopMost = true;
             ShowInTaskbar = false;
@@ -148,31 +155,87 @@ namespace RDP4me
             BackColor = MainForm.Accent;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            Padding = new Padding(4);
+            Padding = new Padding(0);
 
-            var flow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Location = new Point(4, 4) };
-            flow.Controls.Add(new Label
+            // rozbalená lišta: text · Ukončiť · ▲
+            _bar = new FlowLayoutPanel
             {
-                Text = "Tento počítač je vzdialene ovládaný z PC " + Config.FormatId(viewerId),
+                AutoSize = true,
+                WrapContents = false,
+                Margin = new Padding(0),
+                Padding = new Padding(8, 1, 2, 1),
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Location = new Point(0, 0)
+            };
+            _bar.Controls.Add(new Label
+            {
+                Text = "Vzdialene ovládané z PC " + Config.FormatId(viewerId),
                 ForeColor = Color.White,
                 AutoSize = true,
-                Margin = new Padding(10, 9, 14, 0)
+                Margin = new Padding(0, 2, 10, 0)
             });
-            var btn = new Button
+            var end = new LinkLabel
             {
                 Text = "Ukončiť",
-                Size = new Size(96, 32),
-                BackColor = Color.White,
-                ForeColor = MainForm.Accent,
-                FlatStyle = FlatStyle.Flat,
-                Margin = new Padding(0, 2, 4, 2)
+                AutoSize = true,
+                Font = new Font("Segoe UI", 8.25F, FontStyle.Bold),
+                LinkColor = Color.White,
+                ActiveLinkColor = Color.Yellow,
+                VisitedLinkColor = Color.White,
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                Margin = new Padding(0, 2, 8, 0)
             };
-            btn.FlatAppearance.BorderSize = 0;
-            btn.Click += (s, e) => { btn.Enabled = false; stop(); };
-            flow.Controls.Add(btn);
-            Controls.Add(flow);
+            end.LinkClicked += (s, e) => { end.Enabled = false; stop(); };
+            _bar.Controls.Add(end);
+            var hide = new Label
+            {
+                Text = "▲",
+                AutoSize = true,
+                ForeColor = Color.White,
+                Cursor = Cursors.Hand,
+                Font = new Font("Segoe UI", 7F),
+                Margin = new Padding(0, 3, 2, 0)
+            };
+            hide.Click += (s, e) => SetCollapsed(true);
+            _tip.SetToolTip(hide, "Schovať lištu");
+            _bar.Controls.Add(hide);
+
+            // schovaná lišta: malá záložka, kliknutím sa rozbalí
+            _tab = new Panel { Size = new Size(64, 7), Location = new Point(0, 0), Visible = false, Cursor = Cursors.Hand, Margin = new Padding(0) };
+            _tab.Click += (s, e) => SetCollapsed(false);
+            _tip.SetToolTip(_tab, "RDP4me – počítač je vzdialene ovládaný. Kliknutím zobrazíte lištu.");
+
+            Controls.Add(_bar);
+            Controls.Add(_tab);
             ResumeLayout(false);
             PerformLayout();
+        }
+
+        void SetCollapsed(bool collapsed)
+        {
+            SuspendLayout();
+            _bar.Visible = !collapsed;
+            _tab.Visible = collapsed;
+            ResumeLayout(true);
+            PlaceAtTop();
+        }
+
+        void PlaceAtTop()
+        {
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top);
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (IsHandleCreated) PlaceAtTop();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            PlaceAtTop();
         }
 
         protected override bool ShowWithoutActivation => true;
@@ -187,11 +250,10 @@ namespace RDP4me
             }
         }
 
-        protected override void OnLoad(EventArgs e)
+        protected override void Dispose(bool disposing)
         {
-            base.OnLoad(e);
-            var wa = Screen.PrimaryScreen.WorkingArea;
-            Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top);
+            if (disposing) _tip.Dispose();
+            base.Dispose(disposing);
         }
     }
 }
