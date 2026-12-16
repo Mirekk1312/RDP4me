@@ -102,7 +102,8 @@ namespace RDP4me
             _ch.Shutdown();
         }
 
-        public void SendClipboard(string text) => _ch.Send(Msg.Clipboard, Wire.Utf8(text));
+        public void Send(byte type, byte[] data) => _ch.Send(type, data);
+        public long PendingBytes => _ch.PendingBytes;
 
         void ReaderLoop()
         {
@@ -152,7 +153,11 @@ namespace RDP4me
                         if (d.Length >= 10) Injector.Key(I(d, 0), I(d, 4), d[8] != 0, d[9] != 0);
                         break;
                     case Msg.Clipboard:
-                        _ui.OnRemoteClipboard(Wire.Utf8(d));
+                    case Msg.ClipFiles:
+                    case Msg.ClipData:
+                    case Msg.ClipEnd:
+                    case Msg.ClipCancel:
+                        _ui.OnClipboardMessage(t, d);
                         break;
                 }
             }

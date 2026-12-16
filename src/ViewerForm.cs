@@ -28,7 +28,7 @@ namespace RDP4me
         bool _fullscreen;
         FormWindowState _prevState;
         int _lastX = -1, _lastY = -1;
-        Label _info;
+        Label _info, _clipInfo;
         string _infoText;
         volatile string _byeReason;
         readonly System.Diagnostics.Stopwatch _sinceInput = System.Diagnostics.Stopwatch.StartNew();
@@ -78,7 +78,16 @@ namespace RDP4me
                 Padding = new Padding(10, 0, 0, 0),
                 Text = _infoText = "Ovládate: " + description + "     ·     kód overenia " + ch.VerifyCode
             };
+            _clipInfo = new Label
+            {
+                Dock = DockStyle.Right,
+                AutoSize = true,
+                ForeColor = Color.LightSkyBlue,
+                TextAlign = ContentAlignment.MiddleRight,
+                Padding = new Padding(0, 0, 8, 0)
+            };
             bar.Controls.Add(_info);
+            bar.Controls.Add(_clipInfo);
             bar.Controls.Add(buttons);
             _info.BringToFront();
 
@@ -115,7 +124,7 @@ namespace RDP4me
         {
             base.OnShown(e);
             _hook = new KeyboardHook(() => Native.GetForegroundWindow() == _hwnd, OnLocalKey);
-            _clip = new ClipboardSync(this, t => _ch.Send(Msg.Clipboard, Wire.Utf8(t)), true);
+            _clip = new ClipboardSync(this, (t, d) => _ch.Send(t, d), () => _ch.PendingBytes, true, s => _clipInfo.Text = s);
             _idleTimer.Tick += (s, a) => UpdateIdleWarning();
             _idleTimer.Start();
             new Thread(ReaderLoop) { IsBackground = true, Name = "RDP4me-view-recv" }.Start();
@@ -158,7 +167,7 @@ namespace RDP4me
                 {
                     byte[] d = _ch.Receive(out byte t);
                     if (t == Msg.Frame) ApplyFrame(d);
-                    else if (t == Msg.Clipboard) _clip?.SetFromRemote(Wire.Utf8(d));
+                    else if (t >= Msg.Clipboard && t <= Msg.ClipCancel) _clip?.OnMessage(t, d);
                     else if (t == Msg.Bye) { _byeReason = Wire.Utf8(d); break; }
                 }
             }

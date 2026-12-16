@@ -81,7 +81,8 @@ vidí na lište odpočítavanie a po odpojení hlásenie s dôvodom.
 * Ak klient nespustí aplikáciu **ako správca** (odkaz v pätičke okna), technik nemôže ovládať okná spustené s právami správcu
   (inštalátory, Správca úloh a pod.).
 * Výzvy UAC a zamknutú obrazovku nie je vidieť (bežia na zabezpečenej ploche Windows). Ctrl+Alt+Del sa nedá poslať.
-* Prenos súborov zatiaľ nie je. Súbory a text sa dajú prenášať cez schránku (iba text).
+* Súbory sa prenášajú len cez schránku (Kopírovať/Vystrihnúť a na druhom PC Prilepiť), naraz najviac 2 GB. Odosielajú sa hneď
+  po skopírovaní – vložte ich, až keď lišta technika ukáže, že sú pripravené. Vystrihnúť pôvodný súbor na zdrojovom PC nezmaže.
 * Na jednom PC smie bežať iba jedna inštancia.
 * Kľúč technika ide na relay server nešifrovane (samotná relácia je šifrovaná end-to-end). Kto odpočúva sieť medzi technikom
   a serverom, mohol by sa vydávať za technika. Klient by však reláciu stále musel potvrdiť.

@@ -22,6 +22,8 @@ namespace RDP4me
 
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] public static extern bool FlashWindow(IntPtr hwnd, bool invert);
+        [DllImport("user32.dll")] public static extern bool AddClipboardFormatListener(IntPtr hwnd);
+        [DllImport("user32.dll")] public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
 
         // --- Low-level keyboard hook (zachytí aj Win, Alt+Tab ... vo vieweri) ---
         public delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);

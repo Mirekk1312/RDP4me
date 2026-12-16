@@ -25,7 +25,7 @@ to register the computer's 7-digit ID and to relay remote sessions.
 
 * A remote session starts only after the user of the controlled computer explicitly approves it in a dialog.
   The user can end the session at any time.
-* Screen contents, keyboard and mouse input and clipboard text are transmitted only during an approved session.
+* Screen contents, keyboard and mouse input and clipboard contents (text and copied files) are transmitted only during an approved session.
   They are end-to-end encrypted (ECDH P-256, AES-256, HMAC-SHA256), so the relay server cannot read them.
 * The relay server only sees the computer ID, a derived machine key, IP addresses and connection times, which it logs
   for operational purposes. No other data is collected or transferred to any other networked system.

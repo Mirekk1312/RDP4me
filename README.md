@@ -89,7 +89,8 @@ During the last minute a countdown is shown on the bar, and after disconnecting 
 * If the client does not run the application **as administrator** (link in the window footer), the technician cannot control
   windows running with administrator rights (installers, Task Manager, etc.).
 * UAC prompts and the lock screen are not visible (they run on the Windows secure desktop). Ctrl+Alt+Del cannot be sent.
-* There is no file transfer yet. Only text can be transferred, via the clipboard.
+* Files are transferred only via the clipboard (Copy/Cut, then Paste on the other PC), up to 2 GB at a time. They are sent
+  right after copying, so wait until the technician's bar shows they are ready. Cut does not delete the original file on the source PC.
 * Only one instance may run on a PC.
 * The technician's key is sent to the relay server unencrypted (the session itself is end-to-end encrypted). Someone eavesdropping
   on the network between the technician and the server could impersonate the technician. The client would still have to approve the session.

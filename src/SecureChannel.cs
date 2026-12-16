@@ -26,6 +26,10 @@ namespace RDP4me
         HMACSHA256 _macOut, _macIn;
         long _seqOut, _seqIn;
         int _closed;
+        long _pending;
+
+        /// <summary>Koľko bajtov je zaradených, ale ešte neodoslaných.</summary>
+        public long PendingBytes => Interlocked.Read(ref _pending);
 
         public string VerifyCode { get; private set; }
         public bool IsClosed => _closed != 0;
@@ -89,7 +93,9 @@ namespace RDP4me
             var m = new byte[1 + n];
             m[0] = type;
             if (n > 0) Buffer.BlockCopy(data, 0, m, 1, n);
-            try { _out.Add(m); } catch (InvalidOperationException) { } // kanál sa práve zatvára
+            Interlocked.Add(ref _pending, m.Length);
+            try { _out.Add(m); }
+            catch (InvalidOperationException) { Interlocked.Add(ref _pending, -m.Length); } // kanál sa práve zatvára
         }
 
         /// <summary>Odošle ešte zaradené správy a potom spojenie zatvorí.</summary>
@@ -115,6 +121,7 @@ namespace RDP4me
                 {
                     byte[] frame = Seal(plain);
                     _s.Write(frame, 0, frame.Length);
+                    Interlocked.Add(ref _pending, -plain.Length);
                 }
             }
             catch { }

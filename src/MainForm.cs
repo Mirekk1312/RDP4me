@@ -364,7 +364,7 @@ namespace RDP4me
             _session = s;
             _indicator = new SessionIndicator(s.ViewerId, s.Stop);
             _indicator.Show();
-            _hostClip = new ClipboardSync(this, s.SendClipboard, false);
+            _hostClip = new ClipboardSync(this, s.Send, () => s.PendingBytes, false, null);
             UpdateHostStatus();
         });
 
@@ -378,7 +378,7 @@ namespace RDP4me
             UpdateHostStatus();
         });
 
-        public void OnRemoteClipboard(string text) => _hostClip?.SetFromRemote(text);
+        public void OnClipboardMessage(byte type, byte[] data) => _hostClip?.OnMessage(type, data);
 
         // ================= Technik: pripojenie na vzdialené PC =================
 

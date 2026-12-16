@@ -15,6 +15,10 @@ namespace RDP4me
         public const byte Frame = 10;       // host -> viewer: zmenené dlaždice obrazovky (JPEG)
         public const byte FrameAck = 11;    // viewer -> host
         public const byte Clipboard = 20;   // oboma smermi: text (UTF-8)
+        public const byte ClipFiles = 21;   // oboma smermi: int id, int efekt, long spolu, int počet, [string cesta, bool priečinok, long veľkosť]
+        public const byte ClipData = 22;    // int id, int index položky, bajty
+        public const byte ClipEnd = 23;     // int id
+        public const byte ClipCancel = 24;  // int id
         public const byte MouseMove = 30;   // int x, int y
         public const byte MouseButton = 31; // byte tlačidlo, byte stlačené, int x, int y
         public const byte MouseWheel = 32;  // int delta, byte horizontálne
